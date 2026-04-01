@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Laylo Lounger — Pool Depth Simulator</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      :root {
+        --accent: #0284c7;
+        --water-top: rgba(56, 189, 248, 0.12);
+        --water-bottom: rgba(14, 165, 233, 0.3);
+        --water-surface: rgba(56, 189, 248, 0.55);
+        --bg: #f5f7fa;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --success: #16a34a;
+        --danger: #dc2626;
+      }
+
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        min-height: 100vh;
+      }
+
+      .container {
+        max-width: 700px;
+        margin: 0 auto;
+        padding: 32px 16px 48px;
+      }
+
+      /* ── Header ── */
+      .header {
+        text-align: center;
+        margin-bottom: 24px;
+      }
+      .header-logo {
+        display: block;
+        width: 120px;
+        height: auto;
+        margin: 0 auto 12px;
+      }
+      .header h1 {
+        font-size: 1.375rem;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+      }
+      .header h1 span {
+        font-weight: 400;
+        color: var(--muted);
+      }
+      .header p {
+        font-size: 0.8125rem;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+
+      /* ── Widget card ── */
+      .widget {
+        background: var(--card);
+        border-radius: 20px;
+        box-shadow:
+          0 1px 3px rgba(0, 0, 0, 0.06),
+          0 12px 32px rgba(0, 0, 0, 0.06);
+        overflow: hidden;
+      }
+
+      /* ── Visualization ── */
+      .viz {
+        position: relative;
+        width: 100%;
+        height: 440px;
+        background: linear-gradient(180deg, #edf2f7 0%, #e2e8f0 100%);
+        border-bottom: 1px solid var(--border);
+        overflow: hidden;
+        user-select: none;
+      }
+
+      .floor {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 10px;
+        background: linear-gradient(180deg, #b0bec5, #90a4ae);
+        z-index: 5;
+      }
+
+      #lounger {
+        position: absolute;
+        z-index: 2;
+        opacity: 0;
+      }
+      .viz.ready #lounger {
+        opacity: 1;
+        transition: opacity 0.3s ease;
+      }
+      .viz.anim #lounger {
+        transition:
+          bottom 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+          opacity 0.3s ease;
+      }
+
+      .riser-block {
+        position: absolute;
+        z-index: 2;
+        background: linear-gradient(180deg, #90a4ae, #78909c);
+        border-radius: 2px 2px 0 0;
+        opacity: 0;
+        height: 0;
+      }
+      .viz.anim .riser-block {
+        transition:
+          height 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+          opacity 0.25s ease,
+          left 0.3s ease,
+          width 0.3s ease;
+      }
+
+      .weight-block {
+        position: absolute;
+        z-index: 3;
+        background: #37474f;
+        border: 1.5px solid #263238;
+        border-radius: 3px;
+        opacity: 0;
+        transform: scale(0);
+      }
+      .viz.anim .weight-block {
+        transition:
+          opacity 0.3s ease,
+          transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+          left 0.35s ease,
+          bottom 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      .water {
+        position: absolute;
+        bottom: 10px;
+        left: 0;
+        right: 0;
+        height: 0;
+        background: linear-gradient(
+          180deg,
+          var(--water-top),
+          var(--water-bottom)
+        );
+        z-index: 4;
+        pointer-events: none;
+      }
+      .viz.anim .water {
+        transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      .water-line {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2.5px;
+        background: var(--water-surface);
+        box-shadow:
+          0 0 10px rgba(56, 189, 248, 0.35),
+          0 -3px 6px rgba(56, 189, 248, 0.15);
+      }
+
+      .seat-line {
+        position: absolute;
+        left: 20%;
+        right: 20%;
+        height: 0;
+        border-top: 1px dashed rgba(0, 0, 0, 0.1);
+        z-index: 6;
+        pointer-events: none;
+      }
+      .viz.anim .seat-line {
+        transition: bottom 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .seat-lbl {
+        position: absolute;
+        right: 0;
+        top: -9px;
+        font-size: 8px;
+        font-weight: 600;
+        color: rgba(0, 0, 0, 0.18);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .depth-marker {
+        position: absolute;
+        left: 0;
+        z-index: 6;
+        pointer-events: none;
+        display: flex;
+        align-items: center;
+      }
+      .depth-marker .tick {
+        width: 10px;
+        height: 1px;
+        background: rgba(0, 0, 0, 0.1);
+      }
+      .depth-marker .mlbl {
+        font-size: 9px;
+        font-weight: 600;
+        color: rgba(0, 0, 0, 0.18);
+        margin-left: 3px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .warn-overlay {
+        position: absolute;
+        inset: 0;
+        background: rgba(220, 38, 38, 0.05);
+        z-index: 8;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.4s ease;
+      }
+      .warn-overlay.on {
+        opacity: 1;
+      }
+
+      /* ── Controls ── */
+      .controls {
+        padding: 24px 28px 20px;
+      }
+      .ctrl-row {
+        margin-bottom: 20px;
+      }
+      .ctrl-row:last-child {
+        margin-bottom: 0;
+      }
+      .ctrl-hdr {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 10px;
+      }
+      .ctrl-lbl {
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+      .ctrl-val {
+        font-size: 1rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 5px;
+        border-radius: 3px;
+        background: #e2e8f0;
+        outline: none;
+        cursor: pointer;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4);
+        cursor: pointer;
+        transition:
+          transform 0.15s ease,
+          box-shadow 0.15s ease;
+      }
+      input[type="range"]::-webkit-slider-thumb:hover {
+        transform: scale(1.12);
+        box-shadow: 0 3px 12px rgba(2, 132, 199, 0.5);
+      }
+      input[type="range"]::-moz-range-thumb {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4);
+        border: none;
+        cursor: pointer;
+      }
+
+      .slider-bounds {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 6px;
+        font-size: 0.6875rem;
+        color: var(--muted);
+        opacity: 0.55;
+      }
+
+      .seg {
+        display: flex;
+        background: var(--bg);
+        border-radius: 12px;
+        padding: 4px;
+        gap: 4px;
+      }
+      .seg button {
+        flex: 1;
+        padding: 9px 8px;
+        border: none;
+        border-radius: 9px;
+        background: transparent;
+        font-family: inherit;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: var(--muted);
+        cursor: pointer;
+        transition: all 0.2s ease;
+        white-space: nowrap;
+      }
+      .seg button.on {
+        background: var(--card);
+        color: var(--text);
+        font-weight: 600;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      }
+      .seg button:hover:not(.on) {
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.5);
+      }
+
+      .divider {
+        height: 1px;
+        background: var(--border);
+        margin: 0 28px;
+      }
+
+      /* ── Status panel ── */
+      .status {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+        padding: 20px 28px 28px;
+      }
+      .stat {
+        background: var(--bg);
+        border-radius: 12px;
+        padding: 14px 10px;
+        text-align: center;
+        transition: background 0.3s ease;
+      }
+      .stat .sl {
+        font-size: 0.625rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+      .stat .sv {
+        font-size: 0.9375rem;
+        font-weight: 700;
+        line-height: 1.3;
+      }
+      .sv.blue {
+        color: var(--accent);
+      }
+      .sv.green {
+        color: var(--success);
+      }
+      .sv.red {
+        color: var(--danger);
+      }
+      .stat.alert {
+        background: rgba(220, 38, 38, 0.05);
+      }
+
+      /* ── Responsive ── */
+      @media (max-width: 600px) {
+        .container {
+          padding: 16px 10px 32px;
+        }
+        .viz {
+          height: 340px;
+        }
+        .controls {
+          padding: 20px 20px 16px;
+        }
+        .divider {
+          margin: 0 20px;
+        }
+        .status {
+          grid-template-columns: repeat(2, 1fr);
+          padding: 16px 20px 24px;
+        }
+        .header h1 {
+          font-size: 1.2rem;
+        }
+      }
+      @media (max-width: 380px) {
+        .viz {
+          height: 280px;
+        }
+        .seg button {
+          font-size: 0.75rem;
+          padding: 8px 4px;
+        }
+        .status {
+          gap: 8px;
+        }
+        .stat {
+          padding: 10px 8px;
+        }
+        .stat .sv {
+          font-size: 0.8125rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header class="header">
+        <img class="header-logo" src="tenjam-logo.webp" alt="Tenjam" />
+        <!-- <h1>Laylo Lounger</span></h1>
+        <p>Interactive pool depth simulator</p> -->
+      </header>
+
+      <div class="widget">
+        <div class="viz" id="viz">
+          <div class="floor"></div>
+          <div class="water" id="water"><div class="water-line"></div></div>
+          <div class="seat-line" id="seat-line">
+            <span class="seat-lbl">seat level</span>
+          </div>
+          <img
+            id="lounger"
+            src="laylo-lounger.png"
+            alt="Laylo Lounger side view"
+          />
+          <div class="warn-overlay" id="warn"></div>
+        </div>
+
+        <div class="controls">
+          <div class="ctrl-row">
+            <div class="ctrl-hdr">
+              <span class="ctrl-lbl">Water Depth</span>
+              <span class="ctrl-val" id="depth-val">12″</span>
+            </div>
+            <input
+              type="range"
+              id="slider"
+              min="4"
+              max="22"
+              value="12"
+              step="1"
+            />
+            <div class="slider-bounds"><span>4″</span><span>22″</span></div>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-hdr">
+              <span class="ctrl-lbl">Riser Configuration</span>
+            </div>
+            <div class="seg" id="seg">
+              <button class="on" data-cfg="none">No Risers</button>
+              <button data-cfg="4inch">4″ Risers</button>
+              <button data-cfg="8inch">8″ Risers</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="status" id="status"></div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var REAL_H = 33.75;
+        var SCENE_H = 46;
+        var FLOOR_PX = 10;
+
+        var MAX_RISERS = 2;
+        var MAX_WEIGHTS = 4;
+
+        var FOOT_POS = [0.07, 0.83];
+
+        var CFGS = {
+          none: { riser: 0, seat: 6, label: "No Risers" },
+          "4inch": { riser: 4, seat: 10, label: "4\u2033 Risers" },
+          "8inch": { riser: 8, seat: 14, label: "8\u2033 Risers" },
+        };
+
+        /* ── State ── */
+        var depth = 12;
+        var config = "none";
+
+        /* ── DOM ── */
+        var viz = document.getElementById("viz");
+        var waterEl = document.getElementById("water");
+        var warnEl = document.getElementById("warn");
+        var imgEl = document.getElementById("lounger");
+        var seatLine = document.getElementById("seat-line");
+        var slider = document.getElementById("slider");
+        var depthVal = document.getElementById("depth-val");
+        var segEl = document.getElementById("seg");
+        var statusEl = document.getElementById("status");
+
+        var natW = 0,
+          natH = 0;
+        var riserEls = [];
+        var weightEls = [];
+        var markerEls = [];
+
+        /* ── Pre-create pooled DOM elements ── */
+        function bootstrap() {
+          var i, el;
+          for (i = 0; i < MAX_RISERS; i++) {
+            el = document.createElement("div");
+            el.className = "riser-block";
+            viz.appendChild(el);
+            riserEls.push(el);
+          }
+          for (i = 0; i < MAX_WEIGHTS; i++) {
+            el = document.createElement("div");
+            el.className = "weight-block";
+            viz.appendChild(el);
+            weightEls.push(el);
+          }
+          var inches = [4, 8, 12, 16, 20];
+          for (i = 0; i < inches.length; i++) {
+            el = document.createElement("div");
+            el.className = "depth-marker";
+            el.innerHTML =
+              '<div class="tick"></div><span class="mlbl">' +
+              inches[i] +
+              "\u2033</span>";
+            el._inch = inches[i];
+            viz.appendChild(el);
+            markerEls.push(el);
+          }
+        }
+
+        /* ── Logic ── */
+        function weightCount(d, c) {
+          var adj = d - CFGS[c].riser;
+          if (adj <= 8) return 0;
+          if (adj === 9) return 1;
+          if (adj <= 12) return 2;
+          if (adj === 13) return 3;
+          if (adj <= 14) return 4;
+          return -1;
+        }
+
+        function seatStatus(d, c) {
+          if (weightCount(d, c) === -1) return "unsupported";
+          return d < CFGS[c].seat ? "above" : "inwater";
+        }
+
+        /* ── Layout math ── */
+        function calcScale() {
+          var vizH = viz.clientHeight;
+          var vizW = viz.clientWidth;
+          var avail = vizH - FLOOR_PX;
+          var scenePpi = avail / SCENE_H;
+
+          var imgH = REAL_H * scenePpi;
+          var imgW = imgH * (natW / natH);
+          var maxW = vizW * 0.88;
+
+          if (imgW > maxW) {
+            imgW = maxW;
+            imgH = imgW / (natW / natH);
+          }
+
+          return { imgH: imgH, imgW: imgW, ppi: imgH / REAL_H, vizW: vizW };
+        }
+
+        /* ── Render ── */
+        function render() {
+          if (!natW) return;
+
+          var s = calcScale();
+          var p = s.ppi;
+          var cfg = CFGS[config];
+          var rPx = cfg.riser * p;
+          var wPx = depth * p;
+          var wc = weightCount(depth, config);
+          var st = seatStatus(depth, config);
+
+          imgEl.style.height = s.imgH + "px";
+          imgEl.style.width = s.imgW + "px";
+          imgEl.style.bottom = FLOOR_PX + rPx + "px";
+          imgEl.style.left = (s.vizW - s.imgW) / 2 + "px";
+
+          waterEl.style.height = wPx + "px";
+
+          seatLine.style.bottom = FLOOR_PX + cfg.seat * p + "px";
+
+          warnEl.classList.toggle("on", st === "unsupported");
+
+          updateRisers(s.imgW, s.vizW, rPx, p);
+          updateWeights(wc, s.vizW, rPx, p);
+          updateMarkers(p);
+
+          depthVal.textContent = depth + "\u2033";
+          renderStatus(st, wc, cfg);
+        }
+
+        function updateRisers(imgW, vizW, rPx, p) {
+          var show = rPx > 0;
+          var lx = (vizW - imgW) / 2;
+          var bw = Math.max(14, imgW * 0.06);
+
+          for (var i = 0; i < MAX_RISERS; i++) {
+            var el = riserEls[i];
+            if (!show) {
+              el.style.opacity = "0";
+              el.style.height = "0";
+              continue;
+            }
+            el.style.opacity = "1";
+            el.style.bottom = FLOOR_PX + "px";
+            el.style.left = lx + imgW * FOOT_POS[i] + "px";
+            el.style.width = bw + "px";
+            el.style.height = rPx + "px";
+          }
+        }
+
+        function updateWeights(count, vizW, rPx, p) {
+          var size = Math.max(10, Math.min(16, p * 1.5));
+          var gap = 4;
+          var vis = Math.max(count, 0);
+          var totalW = vis * size + Math.max(vis - 1, 0) * gap;
+          var startX = (vizW - totalW) / 2;
+          var bot = FLOOR_PX + rPx + 2;
+
+          for (var i = 0; i < MAX_WEIGHTS; i++) {
+            var el = weightEls[i];
+            if (i >= vis || vis === 0) {
+              el.style.opacity = "0";
+              el.style.transform = "scale(0)";
+              continue;
+            }
+            el.style.opacity = "1";
+            el.style.transform = "scale(1)";
+            el.style.width = size + "px";
+            el.style.height = size + "px";
+            el.style.bottom = bot + "px";
+            el.style.left = startX + i * (size + gap) + "px";
+          }
+        }
+
+        function updateMarkers(p) {
+          for (var i = 0; i < markerEls.length; i++) {
+            var el = markerEls[i];
+            el.style.bottom = FLOOR_PX + el._inch * p + "px";
+          }
+        }
+
+        function renderStatus(st, wc, cfg) {
+          var sText, sClass, wText, wClass, isAlert;
+
+          if (st === "unsupported") {
+            sText = "Not supported";
+            sClass = "red";
+            wText = "\u2014";
+            wClass = "red";
+            isAlert = true;
+          } else if (st === "above") {
+            sText = "Above water";
+            sClass = "green";
+            wText = wc > 0 ? wc + " \u00d7 4 lb" : "None needed";
+            wClass = "";
+            isAlert = false;
+          } else {
+            sText = "Sitting in water";
+            sClass = "blue";
+            wText = wc > 0 ? wc + " \u00d7 4 lb" : "None needed";
+            wClass = "";
+            isAlert = false;
+          }
+
+          statusEl.innerHTML =
+            card("Depth", depth + "\u2033", "") +
+            card("Config", cfg.label, "") +
+            card("Seating", sText, sClass, isAlert) +
+            card("Weights", wText, wClass, isAlert);
+        }
+
+        function card(label, value, cls, alert) {
+          return (
+            '<div class="stat' +
+            (alert ? " alert" : "") +
+            '">' +
+            '<div class="sl">' +
+            label +
+            "</div>" +
+            '<div class="sv' +
+            (cls ? " " + cls : "") +
+            '">' +
+            value +
+            "</div></div>"
+          );
+        }
+
+        /* ── Events ── */
+        slider.addEventListener("input", function () {
+          depth = parseInt(this.value, 10);
+          render();
+        });
+
+        segEl.addEventListener("click", function (e) {
+          var btn = e.target.closest("button[data-cfg]");
+          if (!btn) return;
+          config = btn.dataset.cfg;
+          var btns = segEl.querySelectorAll("button");
+          for (var i = 0; i < btns.length; i++) btns[i].classList.remove("on");
+          btn.classList.add("on");
+          render();
+        });
+
+        var resizeTimer;
+        window.addEventListener("resize", function () {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(render, 60);
+        });
+
+        /* ── Init ── */
+        function init() {
+          natW = imgEl.naturalWidth;
+          natH = imgEl.naturalHeight;
+          bootstrap();
+          render();
+          requestAnimationFrame(function () {
+            viz.classList.add("ready");
+            requestAnimationFrame(function () {
+              viz.classList.add("anim");
+            });
+          });
+        }
+
+        if (imgEl.complete && imgEl.naturalWidth) {
+          init();
+        } else {
+          imgEl.addEventListener("load", init);
+        }
+      })();
+    </script>
+  </body>
+</html>
