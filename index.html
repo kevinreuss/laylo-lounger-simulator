@@ -27,6 +27,13 @@
         --danger: #dc2626;
       }
 
+      html,
+      body {
+        height: 100dvh;
+        height: 100vh;
+        overflow: hidden;
+      }
+
       body {
         font-family:
           -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
@@ -35,25 +42,35 @@
         color: var(--text);
         line-height: 1.5;
         -webkit-font-smoothing: antialiased;
-        min-height: 100vh;
+      }
+
+      @supports (height: 100dvh) {
+        html,
+        body {
+          height: 100dvh;
+        }
       }
 
       .container {
         max-width: 700px;
         margin: 0 auto;
-        padding: 32px 16px 48px;
+        padding: 16px 16px 12px;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
       }
 
       /* ── Header ── */
       .header {
         text-align: center;
-        margin-bottom: 24px;
+        margin-bottom: 10px;
+        flex-shrink: 0;
       }
       .header-logo {
         display: block;
-        width: 120px;
+        width: 110px;
         height: auto;
-        margin: 0 auto 12px;
+        margin: 0 auto 8px;
       }
       .header h1 {
         font-size: 1.375rem;
@@ -78,13 +95,18 @@
           0 1px 3px rgba(0, 0, 0, 0.06),
           0 12px 32px rgba(0, 0, 0, 0.06);
         overflow: hidden;
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
       }
 
       /* ── Visualization ── */
       .viz {
         position: relative;
         width: 100%;
-        height: 440px;
+        flex: 1;
+        min-height: 100px;
         background: linear-gradient(180deg, #edf2f7 0%, #e2e8f0 100%);
         border-bottom: 1px solid var(--border);
         overflow: hidden;
@@ -238,10 +260,11 @@
 
       /* ── Controls ── */
       .controls {
-        padding: 24px 28px 20px;
+        padding: 18px 28px 14px;
+        flex-shrink: 0;
       }
       .ctrl-row {
-        margin-bottom: 20px;
+        margin-bottom: 14px;
       }
       .ctrl-row:last-child {
         margin-bottom: 0;
@@ -250,7 +273,7 @@
         display: flex;
         justify-content: space-between;
         align-items: baseline;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
       }
       .ctrl-lbl {
         font-size: 0.75rem;
@@ -346,6 +369,7 @@
         height: 1px;
         background: var(--border);
         margin: 0 28px;
+        flex-shrink: 0;
       }
 
       /* ── Status panel ── */
@@ -353,12 +377,13 @@
         display: grid;
         grid-template-columns: repeat(4, 1fr);
         gap: 10px;
-        padding: 20px 28px 28px;
+        padding: 14px 28px 18px;
+        flex-shrink: 0;
       }
       .stat {
         background: var(--bg);
         border-radius: 12px;
-        padding: 14px 10px;
+        padding: 10px 8px;
         text-align: center;
         transition: background 0.3s ease;
       }
@@ -391,41 +416,152 @@
       /* ── Responsive ── */
       @media (max-width: 600px) {
         .container {
-          padding: 16px 10px 32px;
+          padding: 10px 8px 8px;
         }
-        .viz {
-          height: 340px;
+        .header {
+          margin-bottom: 8px;
         }
-        .controls {
-          padding: 20px 20px 16px;
-        }
-        .divider {
-          margin: 0 20px;
-        }
-        .status {
-          grid-template-columns: repeat(2, 1fr);
-          padding: 16px 20px 24px;
+        .header-logo {
+          width: 90px;
+          margin-bottom: 4px;
         }
         .header h1 {
-          font-size: 1.2rem;
+          font-size: 1.1rem;
         }
-      }
-      @media (max-width: 380px) {
-        .viz {
-          height: 280px;
+        .header p {
+          font-size: 0.75rem;
+        }
+        .widget {
+          border-radius: 16px;
+        }
+        .controls {
+          padding: 14px 16px 10px;
+        }
+        .ctrl-row {
+          margin-bottom: 10px;
+        }
+        .ctrl-hdr {
+          margin-bottom: 6px;
+        }
+        .ctrl-lbl {
+          font-size: 0.6875rem;
+        }
+        .ctrl-val {
+          font-size: 0.875rem;
+        }
+        .slider-bounds {
+          margin-top: 4px;
+          font-size: 0.625rem;
+        }
+        .seg {
+          border-radius: 10px;
+          padding: 3px;
+          gap: 3px;
         }
         .seg button {
+          padding: 7px 6px;
           font-size: 0.75rem;
-          padding: 8px 4px;
+          border-radius: 8px;
+        }
+        .divider {
+          margin: 0 16px;
         }
         .status {
-          gap: 8px;
+          grid-template-columns: repeat(4, 1fr);
+          gap: 6px;
+          padding: 10px 16px 14px;
         }
         .stat {
-          padding: 10px 8px;
+          border-radius: 10px;
+          padding: 8px 4px;
+        }
+        .stat .sl {
+          font-size: 0.5625rem;
         }
         .stat .sv {
-          font-size: 0.8125rem;
+          font-size: 0.75rem;
+        }
+      }
+
+      @media (max-width: 380px) {
+        .container {
+          padding: 6px 6px 6px;
+        }
+        .header {
+          margin-bottom: 6px;
+        }
+        .header-logo {
+          width: 80px;
+          margin-bottom: 2px;
+        }
+        .widget {
+          border-radius: 14px;
+        }
+        .controls {
+          padding: 10px 12px 8px;
+        }
+        .ctrl-row {
+          margin-bottom: 8px;
+        }
+        .seg button {
+          font-size: 0.6875rem;
+          padding: 6px 4px;
+        }
+        .divider {
+          margin: 0 12px;
+        }
+        .status {
+          gap: 5px;
+          padding: 8px 12px 10px;
+        }
+        .stat {
+          padding: 6px 3px;
+        }
+        .stat .sl {
+          font-size: 0.5rem;
+          margin-bottom: 2px;
+        }
+        .stat .sv {
+          font-size: 0.6875rem;
+        }
+      }
+
+      /* Very short viewports (landscape phones) */
+      @media (max-height: 500px) {
+        .container {
+          padding: 4px 8px;
+        }
+        .header {
+          margin-bottom: 4px;
+        }
+        .header-logo {
+          width: 70px;
+          margin-bottom: 2px;
+        }
+        .header h1 {
+          font-size: 1rem;
+        }
+        .header p {
+          display: none;
+        }
+        .controls {
+          padding: 8px 16px 6px;
+        }
+        .ctrl-row {
+          margin-bottom: 6px;
+        }
+        .ctrl-hdr {
+          margin-bottom: 4px;
+        }
+        .seg button {
+          padding: 5px 4px;
+        }
+        .status {
+          padding: 6px 16px 8px;
+          gap: 5px;
+        }
+        .stat {
+          padding: 5px 3px;
         }
       }
     </style>
